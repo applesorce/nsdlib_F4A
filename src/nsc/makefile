@@ -52,6 +52,7 @@ OBJS	=	BGM.o			\
 			MusicTrack.o	\
 			nsd_work.o		\
 			N163.o nsc.o	\
+			mml_error.o	\
 			Option.o		\
 			Patch.o			\
 			SE.o			\
@@ -76,7 +77,19 @@ all: $(PROGRAM)
 $(PROGRAM):		$(OBJS)
 				$(CXX) -o $(PROGRAM) $(OBJS) $(LDFLAGS) $(LIBS)
 
-clean:;			rm -f *.o *~ $(PROGRAM)
+
+########################################
+#;	Linux (case-sensitive file system) support: sources include "StdAfx.h", the file is stdafx.h
+########################################
+StdAfx.h:		stdafx.h
+				cp stdafx.h StdAfx.h
+
+StdAfx.cpp:		stdafx.cpp StdAfx.h
+				cp stdafx.cpp StdAfx.cpp
+
+$(OBJS):		StdAfx.h
+
+clean:;			rm -f *.o *~ $(PROGRAM) StdAfx.h StdAfx.cpp
 
 install:		$(PROGRAM)
 				install -s $(PROGRAM) $(DEST)

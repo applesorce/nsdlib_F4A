@@ -375,3 +375,9 @@ ASALocalRun/
 
 # BeatPulse healthcheck temp database
 healthchecksdb
+# Linux build outputs (build_linux.sh, src/nsc/makefile)
+build/
+src/nsc/*.o
+src/nsc/nsc
+src/nsc/StdAfx.h
+src/nsc/StdAfx.cpp
