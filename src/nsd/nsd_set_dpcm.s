@@ -13,6 +13,9 @@
 	.setcpu		"6502"
 
 	.export		_nsd_set_dpcm
+.ifdef	F4A
+	.export		_nsd_set_f4a
+.endif
 
 	.import		nsd_work
 	.importzp	nsd_work_zp
@@ -40,3 +43,21 @@
 
 	rts
 .endproc
+
+.ifdef	F4A
+;=======================================================================
+;	void	__fastcall__	nsd_set_f4a(void* f4a_info);
+;-----------------------------------------------------------------------
+;<<Contents>>
+;	Set the F4A information table (8 bytes per sample).
+;<<Input>>
+;	ax	Pointer of the F4A information table.
+;=======================================================================
+.proc	_nsd_set_f4a: near
+
+	sta	__f4a_info + 0
+	stx	__f4a_info + 1
+
+	rts
+.endproc
+.endif

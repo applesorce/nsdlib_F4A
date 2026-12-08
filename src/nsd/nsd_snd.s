@@ -266,6 +266,9 @@ JMPTBL:	.addr	_nsd_apu_ch1_keyon		;BGM ch1 Pulse
 	.addr	_nsd_keyon_exit
 	.addr	_nsd_keyon_exit
 .endif
+.ifdef	F4A
+	.addr	_nsd_f4a_keyon
+.endif
 .ifdef	NULL
 	.addr	_nsd_keyon_exit
 .endif
@@ -680,6 +683,9 @@ JMPTBL:	.addr	Exit			;BGM ch1 Pulse		-- no process --
 	.addr	Exit
 	.addr	Exit
 .endif
+.ifdef	F4A
+	.addr	_nsd_f4a_keyoff
+.endif
 .ifdef	NULL
 	.addr	Exit
 .endif
@@ -894,6 +900,9 @@ JMPTBL:	.addr	_nsd_apu_ch1_voice	;BGM ch1 Pulse
 	.addr	_nsd_psg_ch1_voice
 	.addr	_nsd_psg_ch2_voice
 	.addr	_nsd_psg_ch3_voice
+.endif
+.ifdef	F4A
+	.addr	_nsd_f4a_voice
 .endif
 .ifdef	NULL
 	.addr	Exit
@@ -1552,6 +1561,9 @@ JMPTBL:	.addr	_nsd_apu_ch1_volume	;BGM ch1 Pulse
 	.addr	_nsd_psg_ch2_volume
 	.addr	_nsd_psg_ch3_volume
 .endif
+.ifdef	F4A
+	.addr	_nsd_f4a_volume
+.endif
 .ifdef	NULL
 	.addr	Exit
 .endif
@@ -2207,6 +2219,9 @@ JMPTBL:	.addr	_nsd_apu_ch1_sweep	;BGM ch1 Pulse
 	.addr	_nsd_psg_envelop
 	.addr	_nsd_psg_envelop
 	.addr	_nsd_psg_envelop
+.endif
+.ifdef	F4A
+	.addr	Exit
 .endif
 .ifdef	NULL
 	.addr	Exit
@@ -3211,6 +3226,9 @@ JMPTBL:	.addr	_nsd_apu_ch1_frequency		;BGM ch1 Pulse
 	.addr	_nsd_psg_ch1_frequency
 	.addr	_nsd_psg_ch2_frequency
 	.addr	_nsd_psg_ch3_frequency
+.endif
+.ifdef	F4A
+	.addr	_nsd_f4a_frequency
 .endif
 .ifdef	NULL
 	.addr	Exit
@@ -4325,4 +4343,276 @@ Exit:
 	rts			;[6]	14+24	=38
 
 .endproc
+.endif
+
+
+;=======================================================================
+;	F4A (Famicom 4bit ADPCM) channel
+;-----------------------------------------------------------------------
+;	Behaviour follows FMP v4's ADPCM part (see doc/FMP4_ADPCM_FINDINGS.md):
+;	  key on  : RESET, pan, start, end, Delta-N, level, START (no REPEAT)
+;	  key off : RESET (called when the gate time expires)
+;	  pitch   : Delta-N = sample Delta-N * 2^((octave-5) + semitone/12)
+;	Info table (8 bytes per sample, address = __f4a_info):
+;	  +0 start(u16) +2 end(u16) +4 Delta-N(u16) +6 reserved +7 pan(L/R bits)
+;=======================================================================
+.ifdef	F4A
+
+.rodata
+;T[k] = (2^(k/96) - 1) * 65536 , k = 0..96
+F4A_Tab:
+	.word	$0000,$01DB,$03B9,$059B,$0780,$0969,$0B56,$0D45
+	.word	$0F39,$1130,$132B,$1529,$172C,$1931,$1B3B,$1D48
+	.word	$1F5A,$216F,$2388,$25A4,$27C5,$29EA,$2C13,$2E3F
+	.word	$3070,$32A5,$34DD,$371A,$395C,$3BA1,$3DEA,$4038
+	.word	$428A,$44E1,$473B,$499A,$4BFE,$4E66,$50D2,$5343
+	.word	$55B8,$5832,$5AB0,$5D34,$5FBB,$6248,$64D9,$676F
+	.word	$6A0A,$6CAA,$6F4E,$71F7,$74A6,$7759,$7A11,$7CCF
+	.word	$7F91,$8259,$8525,$87F7,$8ACE,$8DAB,$908C,$9373
+	.word	$9660,$9952,$9C49,$9F46,$A248,$A550,$A85E,$AB71
+	.word	$AE8A,$B1A9,$B4CD,$B7F7,$BB28,$BE5E,$C19A,$C4DC
+	.word	$C824,$CB72,$CEC6,$D221,$D582,$D8E9,$DC56,$DFC9
+	.word	$E343,$E6C4,$EA4B,$EDD9,$F16D,$F507,$F8A9,$FC51
+	.word	$FFFF
+
+.code
+
+;---------------------------------------
+;	__ptr = __f4a_info + __f4a_voice * 8
+_nsd_f4a_info_ptr:
+	lda	#0
+	sta	__tmp + 1
+	lda	__f4a_voice
+	asl	a
+	rol	__tmp + 1
+	asl	a
+	rol	__tmp + 1
+	asl	a
+	rol	__tmp + 1
+	clc
+	adc	__f4a_info + 0
+	sta	__ptr + 0
+	lda	__tmp + 1
+	adc	__f4a_info + 1
+	sta	__ptr + 1
+.ifdef	DPCMBank
+	jmp	_nsd_ptr_bank		;bank number -> mapped address (as the DPCM info does)
+.else
+	rts
+.endif
+
+;---------------------------------------
+;	Write Delta-N
+;	in	a,x	pitch (= note * 16 + detune), x = high byte
+;		__ptr	info table entry of the sample
+_nsd_f4a_delta:
+	jsr	_nsd_div192		; a = pitch mod 192 , x = octave (0 origin)
+	stx	__f4a_oct
+	lsr	a			; a = k (0..95) , carry = odd
+	php
+	asl	a
+	tax				; x = k * 2
+	lda	F4A_Tab,x
+	sta	__f4a_m + 0
+	lda	F4A_Tab + 1,x
+	sta	__f4a_m + 1
+	plp
+	bcc	@noint
+	;linear interpolation: T = (T[k] + T[k+1]) / 2
+	lda	__f4a_m + 0
+	clc
+	adc	F4A_Tab + 2,x
+	sta	__f4a_m + 0
+	lda	__f4a_m + 1
+	adc	F4A_Tab + 3,x
+	ror	a
+	sta	__f4a_m + 1
+	ror	__f4a_m + 0
+@noint:
+	;base Delta-N
+	ldy	#4
+	lda	(__ptr),y
+	sta	__f4a_d + 0
+	iny
+	lda	(__ptr),y
+	sta	__f4a_d + 1
+
+	;P = D * T  (32bit)
+	lda	#0
+	sta	__f4a_p + 0
+	sta	__f4a_p + 1
+	sta	__f4a_p + 2
+	sta	__f4a_p + 3
+	ldx	#16
+@mul:
+	lsr	__f4a_m + 1
+	ror	__f4a_m + 0
+	bcc	@skip
+	clc
+	lda	__f4a_p + 2
+	adc	__f4a_d + 0
+	sta	__f4a_p + 2
+	lda	__f4a_p + 3
+	adc	__f4a_d + 1
+	sta	__f4a_p + 3
+@skip:
+	ror	__f4a_p + 3
+	ror	__f4a_p + 2
+	ror	__f4a_p + 1
+	ror	__f4a_p + 0
+	dex
+	bne	@mul
+
+	;R = D + (P >> 16)   (17bit)
+	clc
+	lda	__f4a_d + 0
+	adc	__f4a_p + 2
+	sta	__f4a_r + 0
+	lda	__f4a_d + 1
+	adc	__f4a_p + 3
+	sta	__f4a_r + 1
+	lda	#0
+	rol	a
+	sta	__f4a_r + 2
+
+	;octave shift (reference octave = 4 in 0 origin = o5)
+	lda	__f4a_oct
+	sec
+	sbc	#4
+	beq	@out
+	bcs	@left
+	eor	#$FF
+	clc
+	adc	#1
+	tax
+@rs:
+	lsr	__f4a_r + 2
+	ror	__f4a_r + 1
+	ror	__f4a_r + 0
+	dex
+	bne	@rs
+	beq	@out
+@left:
+	tax
+@ls:
+	asl	__f4a_r + 0
+	rol	__f4a_r + 1
+	rol	__f4a_r + 2
+	bne	@sat
+	dex
+	bne	@ls
+@out:
+	lda	__f4a_r + 2
+	bne	@sat
+@write:
+	lda	__f4a_r + 0
+	sta	F4A_DELTA_L
+	lda	__f4a_r + 1
+	sta	F4A_DELTA_H
+	rts
+@sat:
+	lda	#$FF
+	sta	__f4a_r + 0
+	sta	__f4a_r + 1
+	bne	@write
+
+;---------------------------------------
+_nsd_f4a_keyon:
+	txa
+	pha
+
+	;The voice (@n) is normally applied after the hardware key on,
+	;so take it from the track here (unless a voice envelope is running).
+	lda	__gatemode,x
+	and	#nsd_mode::voice
+	bne	@voice_ok
+	lda	__env_voice,x
+	sta	__f4a_voice
+@voice_ok:
+
+	lda	#$01			; RESET
+	sta	F4A_CTRL
+
+	jsr	_nsd_f4a_info_ptr
+
+	ldy	#7
+	lda	(__ptr),y
+	sta	F4A_PAN
+
+	ldy	#0
+	lda	(__ptr),y
+	sta	F4A_START_L
+	iny
+	lda	(__ptr),y
+	sta	F4A_START_H
+	iny
+	lda	(__ptr),y
+	sta	F4A_END_L
+	iny
+	lda	(__ptr),y
+	sta	F4A_END_H
+
+	;Delta-N from the note (pitch = note * 16)
+	pla
+	pha
+	tax
+	lda	__note,x
+	sta	__tmp + 1
+	shl	a, 4
+	sta	__tmp
+	lda	__tmp + 1
+	shr	a, 4
+	tax
+	lda	__tmp
+	jsr	_nsd_f4a_delta
+
+	lda	#$80			; START (no REPEAT)
+	sta	F4A_CTRL
+
+	pla
+	tax
+	rts
+
+;---------------------------------------
+_nsd_f4a_keyoff:
+	;FMP v4 (see doc/FMP4_ADPCM_FINDINGS.md):
+	;  - the gate time (q) ending the note stops the sample (RESET), whatever the release mode is;
+	;  - a note that simply ends (no gate time) does not stop it: it plays to its end.
+	;(NSDLib's DPCM stops only in release mode 0; F4A follows FMP instead.)
+	lda	__Gate,x
+	beq	@exit			; no gate time
+	lda	#$01			; RESET
+	sta	F4A_CTRL
+@exit:
+	rts
+
+;---------------------------------------
+_nsd_f4a_voice:
+	sta	__f4a_voice
+	rts
+
+;---------------------------------------
+_nsd_f4a_volume:
+	;a = (release volume << 4) | volume (4bit) -> level = volume * 17 (0..255)
+	and	#$0F
+	sta	__tmp
+	asl	a
+	asl	a
+	asl	a
+	asl	a
+	ora	__tmp
+	sta	F4A_LEVEL
+	rts
+
+;---------------------------------------
+_nsd_f4a_frequency:
+	pha
+	txa
+	pha
+	jsr	_nsd_f4a_info_ptr
+	pla
+	tax
+	pla
+	jmp	_nsd_f4a_delta
+
 .endif

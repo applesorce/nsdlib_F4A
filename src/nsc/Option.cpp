@@ -37,6 +37,7 @@ OPSW::OPSW(int argc, char* argv[]):
 	fErr(false),
 	saveNSF(false),
 	saveNSFe(false),
+	saveNSFP(false),
 	saveASM(false),
 	flag_Optimize(false),
 	flag_OptObj(true),
@@ -308,6 +309,28 @@ OPSW::OPSW(int argc, char* argv[]):
 								break;
 							};
 							break;
+						//--------
+						//NSFP file (NSF + F4A data)
+						case 'P' :
+						case 'p' :
+							if(strNSFPname.empty()){
+								iFlagFilnameExt=0;
+								iOptionChk=0;
+								while((cOption=argv[iCount][iOptionChk+3])!=0)
+								{
+									strNSFPname+=cOption;
+									if(cOption=='.'){iFlagFilnameExt=1;};
+									iOptionChk++;
+								};
+								if(iFlagFilnameExt==0){
+									strNSFPname+=".nsfp";
+								};
+								saveNSFP = true;
+							} else {
+								throw _T("-fp NSFP file is specified twice.");
+								break;
+							};
+							break;
 						default :
 							throw string(argv[iCount]);
 							break;
@@ -510,6 +533,7 @@ void	OPSW::print_help(){
 				_T("  -FA[file(.s  )]	Filename of the output assembly langage file.\n")
 				_T("  -FN[file(.nsf)]	Filename of the output NSF music format.\n")
 				_T("  -FX[file(.nsfe)]	Filename of the output NSFe music format.\n")
+				_T("  -FP[file(.nsfp)]	Filename of the output NSFP (NSF + F4A data (PVI) when the MML uses F4A).\n")
 				_T("  -C[dir]		Search pass of the rom code for NSF.\n")
 				_T("  -P[dir]		Search pass of the delta-pcm.\n")
 				_T("  -I[dir]		Search pass of the include file.\n")

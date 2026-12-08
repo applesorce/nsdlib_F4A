@@ -104,14 +104,22 @@ _play:	.byte	0
 
 ; ------------------------------------------------------------------------
 .segment	"DRVINFO"
+.ifdef	F4A
+DRV_Name:	.byte	$4E, $53, $44, $46, $34, $41	;"NSDF4A" (F4A variant marker for nsc)
+.else
 DRV_Name:	.byte	$4E, $53, $44, $4C, $20, $20
+.endif
 DRV_Version:	.byte	1
 		.byte	31
 ;		.byte	0,0,0,0,0,0,0,0		;TNS-HFC用 GAP
 
 .ifdef	DPCMBank
 .segment	"STARTUP"
+.ifdef	F4A
+DRV_Name2:	.byte	$4E, $53, $44, $46, $34, $41
+.else
 DRV_Name2:	.byte	$4E, $53, $44, $4C, $20, $20
+.endif
 DRV_Version2:	.byte	1
 		.byte	31
 .endif
@@ -343,6 +351,18 @@ _Play:
 	lda	__tmp
 	jsr	_nsd_set_dpcm
 
+.ifdef	F4A
+	;F4A information table (header word 2)
+	iny
+	lda	(__ptr),y
+	iny
+	sta	__tmp
+	lda	(__ptr),y
+	tax
+	lda	__tmp
+	jsr	_nsd_set_f4a
+.endif
+
 	;曲データの設定
 .ifdef	DPCMBank
 	cli
@@ -361,7 +381,11 @@ _Play:
 	cmp	_eff
 	php
 	clc
+.ifdef	F4A
+	adc	#3
+.else
 	adc	#2
+.endif
 	asl	a
 	tay			; y = _mus * 2
 	lda	(__ptr),y

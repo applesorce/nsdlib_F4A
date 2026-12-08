@@ -16,11 +16,14 @@ defs_of() {
     nsd_n163)  echo "-D N163" ;;
     nsd_s5b)   echo "-D PSG" ;;
     nsd_all)   echo "-D VRC6 -D VRC7 -D MMC5 -D N163 -D PSG -D NULL -D DPCMBank" ;;
+    nsd_f4a)   echo "-D F4A" ;;
+    nsd_all2_f4a) echo "-D FDS -D VRC6 -D VRC7 -D MMC5 -D N163 -D PSG -D F4A -D NULL -D DPCMBank" ;;
+    nsd_vrc6_f4a) echo "-D VRC6 -D F4A" ;;
     nsd_all2)  echo "-D FDS -D VRC6 -D VRC7 -D MMC5 -D N163 -D PSG -D NULL -D DPCMBank" ;;
     *) echo "unknown variant $1" >&2; return 1 ;;
   esac
 }
-cfg_of() { case "$1" in nsd_all|nsd_all2) echo all.cfg ;; *) echo default.cfg ;; esac; }
+cfg_of() { case "$1" in nsd_all|nsd_all2|nsd_all2_f4a) echo all.cfg ;; *) echo default.cfg ;; esac; }
 [ $# -eq 0 ] && set -- nsd nsd_all2
 for v in "$@"; do
   d=$(defs_of "$v") || exit 1

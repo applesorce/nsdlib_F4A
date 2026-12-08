@@ -16,6 +16,7 @@ DEST		= /usr/local/bin
 OBJS	=	BGM.o			\
 			DPCM.o			\
 			DPCMinfo.o		\
+			F4Ainfo.o		\
 			Envelop.o		\
 			FDSC.o			\
 			FDSM.o			\

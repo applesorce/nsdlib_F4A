@@ -201,6 +201,11 @@ int	main(int argc, char* argv[])
 			cSND->saveNSF(cOptionSW->strNSFname);
 		}
 
+		//NSFP (NSF + F4A data)
+		if(cOptionSW->saveNSFP == true){
+			cSND->saveNSFP(cOptionSW->strNSFname, cOptionSW->strNSFPname);
+		}
+
 		//NSFe
 		if(cOptionSW->saveNSFe == true){
 			cSND->saveNSFe(cOptionSW->strNSFename);

@@ -228,14 +228,21 @@ PSG_Envelope_Form	= $0D
 		PSG_Track	= 0		;
 	.endif
 
-	TR_NULL		= TR_PSG + PSG_Track * 2
+	TR_F4A		= TR_PSG + PSG_Track * 2
+	.ifdef	F4A
+		F4A_Track	= 1		;
+	.else
+		F4A_Track	= 0		;
+	.endif
+
+	TR_NULL		= TR_F4A + F4A_Track * 2
 	.ifdef	NULL
 		NULL_Track	= 1		;
 	.else
 		NULL_Track	= 0		;
 	.endif
 
-	BGM_Track	= APU_Track + FDS_Track + VRC6_Track + VRC7_Track + OPLL_Track + MMC5_Track + N163_Track + PSG_Track + NULL_Track
+	BGM_Track	= APU_Track + FDS_Track + VRC6_Track + VRC7_Track + OPLL_Track + MMC5_Track + N163_Track + PSG_Track + F4A_Track + NULL_Track
 	.ifdef	SE
 	  SE_Track	= 5		;
 	.else
@@ -467,6 +474,12 @@ PSG_Envelope_Form	= $0D
 	PSG_switch	.byte					;PSG switch
 .endif
 
+.ifdef	F4A
+	F4A_Voice	.byte					;F4A sample number
+	F4A_Info	.word					;F4A info table address
+	F4A_Tmp		.byte			12		;F4A calculation work
+.endif
+
 .Endstruct
 
 
@@ -626,6 +639,27 @@ PSG_Envelope_Form	= $0D
 
 .ifdef	PSG
 .define	__psg_switch		nsd_work + NSD_work::PSG_switch
+.endif
+
+.ifdef	F4A
+.define	__f4a_voice		nsd_work + NSD_work::F4A_Voice
+.define	__f4a_info		nsd_work + NSD_work::F4A_Info
+.define	__f4a_oct		nsd_work + NSD_work::F4A_Tmp + 0
+.define	__f4a_m			nsd_work + NSD_work::F4A_Tmp + 1	;.word
+.define	__f4a_d			nsd_work + NSD_work::F4A_Tmp + 3	;.word
+.define	__f4a_p			nsd_work + NSD_work::F4A_Tmp + 5	;4 bytes
+.define	__f4a_r			nsd_work + NSD_work::F4A_Tmp + 9	;3 bytes
+
+;F4A (Famicom 4bit ADPCM) registers
+F4A_CTRL	= $41E0
+F4A_PAN		= $41E1
+F4A_START_L	= $41E2
+F4A_START_H	= $41E3
+F4A_END_L	= $41E4
+F4A_END_H	= $41E5
+F4A_DELTA_L	= $41E9
+F4A_DELTA_H	= $41EA
+F4A_LEVEL	= $41EB
 .endif
 
 

@@ -159,6 +159,7 @@ typedef struct {
 
 #include "DPCM.h"
 #include "DPCMinfo.h"
+#include "F4Ainfo.h"
 
 #include "Envelop.h"
 

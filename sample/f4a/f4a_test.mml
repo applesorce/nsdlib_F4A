@@ -1,0 +1,25 @@
+; F4A (Famicom 4bit ADPCM) sample for the F4A variant of NSD.Lib.
+;
+;   - Link the F4A driver:   #Code "nsd_f4a.bin"     (build it with ./build_linux.sh nsd_f4a, -D F4A)
+;   - Put a PVI file (e.g. made by the F4A Studio / pvi_make) here as "sample.pvi".
+;   - Compile:   nsc -N -FPf4a_test.nsfp f4a_test.mml     (-FP: NSFP = NSF + the PVI)
+;   - The F4A track is the track after the other chips of the driver: TR6 with nsd_f4a.bin
+;     (TR9 with "-D VRC6 -D F4A", ...).
+
+#Title "F4A test"
+#Code "nsd_f4a.bin"
+#BGM 1
+
+; F4A{ "PVI file" ;  sample number, PVI entry [, Delta-N (0 = the PVI default) [, pan 0..3]] ... }
+F4A{
+	"sample.pvi"
+	0, 0
+	1, 1
+	2, 2, 0, 1		; pan 1 = left
+}
+
+BGM(0){
+	; o5 = the original speed of the sample, @n = sample number, v0..15 = level,
+	; q = gate time (the sample is stopped when the gate ends; without q it plays to its end)
+	TR6	t120 l4 o5 v15 @0 c r @1 c r @2 q4 c r1
+}

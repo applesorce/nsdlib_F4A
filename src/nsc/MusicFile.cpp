@@ -8,6 +8,7 @@
 *******************************************************************************/
 
 #include "StdAfx.h"
+#include "NsfpWriter.h"
 #include "MusicFile.h"
 
 /****************************************************************/
@@ -32,6 +33,8 @@ extern	OPSW*			cOptionSW;	//オプション情報へのポインタ変数
 MusicFile::MusicFile(MMLfile* MML, string _code, const _CHAR _strName[]):
 	MusicItem(_strName),
 	Header(_code),
+	cF4Ainfo(NULL),
+	f4a_driver(false),
 	cDPCMinfo(NULL)
 {
 
@@ -83,6 +86,7 @@ enum	Command_ID_MusicFile {
 
 	//Block
 	id_DPCM,
+	id_F4A,
 	id_FDSC,
 	id_FDSM,
 	id_VRC7,
@@ -194,6 +198,7 @@ const	static	Command_Info	Command[] = {
 		{	"#wait",			id_wait			},
 		//Block
 		{	"DPCM",				id_DPCM			},
+		{	"F4A",				id_F4A			},
 		{	"FDSC",				id_FDSC			},
 		{	"FDSM",				id_FDSM			},
 		{	"VRC7",				id_VRC7			},
@@ -389,6 +394,17 @@ const	static	Command_Info	Command[] = {
 						f_error = true;
 					} else {
 						ptcItem.push_back(cDPCMinfo);
+					}
+					break;
+				case(id_F4A):
+					if(cF4Ainfo != NULL){
+						MML->Err(_T("F4A is already defined."));
+					}
+					cF4Ainfo = new F4Ainfo(MML);
+					if(cF4Ainfo->isError() == true){
+						f_error = true;
+					} else {
+						ptcItem.push_back(cF4Ainfo);
 					}
 					break;
 				case(id_FDSC):
@@ -874,6 +890,9 @@ std::streamsize	MusicFile::read_bin(string* _str, NSF_Header* nsf_hed)
 
 		//----------------------
 		//Exit
+		//the F4A variant of the driver is marked in its driver info ("NSDF4A")
+		f4a_driver = (code_size >= 6) && (memcmp(nsf_code, "NSDF4A", 6) == 0);
+
 		_str->append(nsf_code, code_size);
 
 		delete[]	nsf_code;
@@ -913,7 +932,7 @@ size_t	MusicFile::make_mus(string* _str, size_t code_size, size_t ptOffset)
 	unsigned	int			i		= 2;
 	unsigned	short*		pt;
 
-				size_t		_size	= 4 + (Header.iBGM + Header.iSE)*2;
+				size_t		_size	= 4 + (f4a_driver ? 2 : 0) + (Header.iBGM + Header.iSE)*2;
 				size_t		size0	= _str->size();		//初期サイズ
 
 	//----------------------
@@ -928,12 +947,23 @@ size_t	MusicFile::make_mus(string* _str, size_t code_size, size_t ptOffset)
 	code[0] = (char)(Header.iBGM & 0xFF);
 	code[1] = (char)(Header.iSE  & 0xFF);
 
+	if((cF4Ainfo != NULL) && (f4a_driver == false)){
+		throw mml_error(_T("F4A is defined, but the linked driver is not the F4A variant (use nsd_f4a.bin)."));
+	}
+	if(f4a_driver == true){
+		i = 3;	//F4A info address is the third word
+	}
+
 	if(Header.bank == false){
 
 		if(cDPCMinfo != NULL){
 			pt[1]	= (unsigned short)(ptOffset + code_size + _size + cDPCMinfo->getOffset());	//ΔPCM info のアドレス
 		} else {
 			pt[1]	= 0;
+		}
+
+		if(f4a_driver == true){
+			pt[2] = (cF4Ainfo != NULL) ? (unsigned short)(ptOffset + code_size + _size + cF4Ainfo->getOffset()) : 0;
 		}
 
 		for(size_t n=0; n<Header.iBGM; n++){
@@ -952,6 +982,10 @@ size_t	MusicFile::make_mus(string* _str, size_t code_size, size_t ptOffset)
 			pt[1] = (unsigned short)(ptOffset + _size + cDPCMinfo->getOffset());	//ΔPCM info のアドレス
 		} else {
 			pt[1]	= 0;
+		}
+
+		if(f4a_driver == true){
+			pt[2] = (cF4Ainfo != NULL) ? (unsigned short)(ptOffset + _size + cF4Ainfo->getOffset()) : 0;
 		}
 
 		for(size_t n=0; n<Header.iBGM; n++){
@@ -1485,4 +1519,54 @@ void	MusicFile::Warning(const _CHAR msg[])
 		_COUT << _T("[WARNING] : ") << msg << endl;
 	}
 	_OMP_UNSET_LOCK(lock_cout)
+}
+
+//==============================================================
+//		NSFP output (NSF + F4A data)
+//--------------------------------------------------------------
+//	string&		strNSFName	the NSF file that has just been saved
+//	string&		strFileName	NSFP file name
+//	The F4A chunk is the PVI file as it is, and is added only when the MML uses F4A.
+//==============================================================
+void	MusicFile::saveNSFP(string& strNSFName, string& strFileName)
+{
+	try{
+		_COUT << _T("----------------------------------------") << endl;
+		_COUT << _T("*NSFP build process") << endl;
+
+		//read the NSF back
+		std::ifstream	fin(strNSFName.c_str(), std::ios::in | std::ios::binary);
+		if(!fin){
+			throw mml_error(_T("NSFP: cannot read the NSF file."));
+		}
+		std::vector<unsigned char>	nsf((std::istreambuf_iterator<char>(fin)), std::istreambuf_iterator<char>());
+		fin.close();
+
+		bool	with_f4a = (cF4Ainfo != NULL) && (cF4Ainfo->getPVI().size() > 0);
+
+		nsfpw::Bytes	out;
+		nsfpw::header(out, with_f4a ? 2 : 1);
+		nsfpw::chunk(out, "NSF ", nsfpw::FLAG_CRITICAL, &nsf[0], nsf.size());
+		if(with_f4a){
+			const std::vector<unsigned char>&	pvi = cF4Ainfo->getPVI();
+			nsfpw::chunk(out, "F4A ", nsfpw::FLAG_CRITICAL, &pvi[0], pvi.size());
+		}
+
+		std::ofstream	fout(strFileName.c_str(), std::ios::out | std::ios::binary);
+		if(!fout){
+			throw mml_error(_T("NSFP: cannot write the NSFP file."));
+		}
+		fout.write((const char*)&out[0], out.size());
+		fout.close();
+
+		_COUT << _T("  NSF  = ") << (unsigned int)nsf.size() << _T(" [Byte]") << endl;
+		if(with_f4a){
+			_COUT << _T("  F4A  = ") << (unsigned int)cF4Ainfo->getPVI().size() << _T(" [Byte] (") << cF4Ainfo->getPVIName().c_str() << _T(")") << endl;
+		} else {
+			_COUT << _T("  F4A  = none (the MML does not use F4A)") << endl;
+		}
+	} catch (mml_error& e) {
+		f_error = true;
+		e.out_what();
+	}
 }

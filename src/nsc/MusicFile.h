@@ -20,6 +20,8 @@ class MusicFile :
 //メンバー変数
 public:
 	MusicHeader				Header;		//Header
+	F4Ainfo*				cF4Ainfo;	//F4A sample information
+	bool					f4a_driver;	//the linked driver is the F4A variant
 	DPCMinfo*				cDPCMinfo;	//⊿PCM
 
 	map<size_t, FDSC*	>	ptcFDSC;	//FDS  wave table (career)
@@ -57,6 +59,7 @@ public:
 
 	//保存フェーズ
 	void	saveNSF(string& strFileName);
+	void	saveNSFP(string& strNSFName, string& strFileName);	//NSFP = the saved NSF + the F4A data (PVI)
 	void	saveNSFe(string& strFileName);
 	void	saveASM(string& strFileName);
 
