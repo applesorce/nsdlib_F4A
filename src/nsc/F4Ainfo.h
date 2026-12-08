@@ -16,6 +16,8 @@
 		0, 3				;@0 = PVI entry 3  (Delta-N = the PVI default)
 		1, 5, 12345			;@1 = entry 5, Delta-N override
 		2, 7, 0, 2			;@2 = entry 7, default Delta-N (0), pan 2 (0:off 1:L 2:R 3:both)
+		A 0,0, 58,0, 186,73	;FMP v4 style: Start lo,hi  Stop lo,hi  Delta-N lo,hi  (sample numbers are
+		E 0,0, 0,58, 73,186	;  given in the order of the A / E lines, from 0; E = hi,lo order)
 	}
 
 	Output table, 8 bytes per sample number:
@@ -31,11 +33,14 @@ private:
 	int						max_number;
 	struct Sample {
 		bool	used;
+		bool	raw;		//defined by an A/E line (addresses given directly)
 		int		entry;
+		int		start, end;	//raw: addresses in 32-byte units (the PVI table format)
 		int		delta;		//0 = PVI default
 		int		pan;		//0..3
-		Sample() : used(false), entry(0), delta(0), pan(3) {}
+		Sample() : used(false), raw(false), entry(0), start(0), end(0), delta(0), pan(3) {}
 	}						smp[256];
+	int						next_raw;				//next sample number of an A/E line
 
 public:
 						F4Ainfo(MMLfile* MML, const _CHAR _strName[] = _T("==== [ F4Ainfo ]===="));

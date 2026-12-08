@@ -93,6 +93,7 @@
 #define	nsd_sub_Jump_off		0x01
 #define	nsd_sub_Detune_Cent		0x02
 #define	nsd_sub_Derune_Register	0x03
+#define	nsd_sub_F4A_Pan			0x04	//F4A driver only
 
 
 /****************************************************************/

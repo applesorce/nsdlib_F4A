@@ -1731,7 +1731,9 @@ _sub_op_adr:
 	.addr	nsd_op2F_01
 	.addr	nsd_op2F_02
 	.addr	nsd_op2F_03
-;	.addr	nsd_op2F_04
+.ifdef	F4A
+	.addr	nsd_op2F_04
+.endif
 ;	.addr	nsd_op2F_05
 ;	.addr	nsd_op2F_06
 ;	.addr	nsd_op2F_07
@@ -1842,8 +1844,27 @@ nsd_op2F_03:
 	jsr	nsd_load_sequence
 	add	__detune_fine,x
 	sta	__detune_fine,x
+.ifdef	F4A
+	jmp	Sequence
 
+;=======================================================================
+;		opcode	0x2F 04:	F4A pan (0:off 1:L 2:R 3:both)
+;-----------------------------------------------------------------------
+.rodata
+F4A_PanTab:
+	.byte	$01, $81, $41, $C1		;register bits 7/6, bit0 = set by the command
+.code
 nsd_op2F_04:
+	jsr	nsd_load_sequence
+	and	#$03
+	tay
+	lda	F4A_PanTab,y
+	sta	__f4a_pan
+	jmp	Sequence
+.else
+nsd_op2F_04:
+.endif
+
 nsd_op2F_05:
 nsd_op2F_06:
 nsd_op2F_07:

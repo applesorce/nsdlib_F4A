@@ -4536,7 +4536,12 @@ _nsd_f4a_keyon:
 	jsr	_nsd_f4a_info_ptr
 
 	ldy	#7
-	lda	(__ptr),y
+	lda	(__ptr),y			;pan of the sample
+	ldy	__f4a_pan
+	beq	@pan_info
+	tya				;pan set by the Pan command
+@pan_info:
+	and	#$C0
 	sta	F4A_PAN
 
 	ldy	#0

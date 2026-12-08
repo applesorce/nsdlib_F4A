@@ -146,6 +146,7 @@ enum	Command_ID_mml {
 	mml_Transpose_Relative,
 	mml_KeyShift,
 	mml_KeyShift_Relative,
+	mml_Pan,
 	mml_Protament,
 	mml_Protament2,
 	mml_Sweep,
@@ -372,6 +373,7 @@ const	static	Command_Info	Command[] = {
 		{	"k_",			mml_KeyShift_Relative	},
 		{	"k",			mml_KeyShift			},
 		{	"TrackKey",		mml_Transpose			},
+		{	"Pan",			mml_Pan					},
 		{	"P",			mml_Protament			},
 		{	"ƒ|ƒ‹ƒ^ƒƒ“ƒg",	mml_Protament			},
 		{	"{",			mml_Protament2			},
@@ -855,6 +857,11 @@ const	static	Command_Info	Command[] = {
 
 			case(mml_KeyShift_Relative):
 				nowTrack->SetKeyShift_Relative(MML);
+				break;
+
+			case(mml_Pan):
+				//F4A pan (FMP's P command; "P" is the portamento in NSD.Lib). 0:off 1:L 2:R 3:both. F4A driver only.
+				SetEvent(new mml_general(nsd_SubCommand, (const char)nsd_sub_F4A_Pan, (char)MML->GetInt_With_Chk_Range(_T("F4A pan"), 0, 3), _T("F4A pan")));
 				break;
 
 			case(mml_Protament):

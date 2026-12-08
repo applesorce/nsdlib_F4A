@@ -477,6 +477,7 @@ PSG_Envelope_Form	= $0D
 .ifdef	F4A
 	F4A_Voice	.byte					;F4A sample number
 	F4A_Info	.word					;F4A info table address
+	F4A_Pan		.byte					;F4A pan set by the Pan command (bit0 = set), register bits 7/6
 	F4A_Tmp		.byte			12		;F4A calculation work
 .endif
 
@@ -644,6 +645,7 @@ PSG_Envelope_Form	= $0D
 .ifdef	F4A
 .define	__f4a_voice		nsd_work + NSD_work::F4A_Voice
 .define	__f4a_info		nsd_work + NSD_work::F4A_Info
+.define	__f4a_pan		nsd_work + NSD_work::F4A_Pan
 .define	__f4a_oct		nsd_work + NSD_work::F4A_Tmp + 0
 .define	__f4a_m			nsd_work + NSD_work::F4A_Tmp + 1	;.word
 .define	__f4a_d			nsd_work + NSD_work::F4A_Tmp + 3	;.word

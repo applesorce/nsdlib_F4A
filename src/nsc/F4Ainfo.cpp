@@ -14,7 +14,8 @@ extern	OPSW*			cOptionSW;	//option information
 F4Ainfo::F4Ainfo(MMLfile* MML, const _CHAR _strName[]):
 	MusicItem(_strName),
 	f_error(false),
-	max_number(-1)
+	max_number(-1),
+	next_raw(0)
 {
 	char	cData;
 
@@ -52,6 +53,38 @@ F4Ainfo::F4Ainfo(MMLfile* MML, const _CHAR _strName[]):
 					pvi.clear();
 					f_error = true;
 				}
+			} else if((cData == 'A') || (cData == 'a') || (cData == 'E') || (cData == 'e')){
+				//FMP v4 style sample definition (A: low,high order  E: high,low order)
+				//  A|E  start,start,  stop,stop,  Delta-N,Delta-N        (0..255 each)
+				//The sample numbers are given in the order of the A / E lines.
+				bool	hi_first = ((cData == 'E') || (cData == 'e'));
+				int		v[6];
+
+				MML->GetChar();	//the letter
+				for(int k = 0; k < 6; k++){
+					if(k > 0){
+						MML->Chk_Comma();
+					}
+					v[k] = MML->GetInt_With_Chk_Range(_T("F4A A/E parameter"), 0, 255);
+				}
+				int		n = next_raw++;
+				if(n > 255){
+					MML->Err(_T("F4A: too many A/E lines."));
+				} else if(smp[n].used){
+					MML->Err(_T("F4A: the sample number of this A/E line is already defined."));
+				} else {
+					int		a = hi_first ? ((v[0] << 8) | v[1]) : ((v[1] << 8) | v[0]);
+					int		b = hi_first ? ((v[2] << 8) | v[3]) : ((v[3] << 8) | v[2]);
+					int		c = hi_first ? ((v[4] << 8) | v[5]) : ((v[5] << 8) | v[4]);
+					smp[n].used  = true;
+					smp[n].raw   = true;
+					smp[n].start = a;
+					smp[n].end   = b;
+					smp[n].delta = c;
+					if(max_number < n){
+						max_number = n;
+					}
+				}
 			} else {
 				//sample definition:  number, entry [, Delta-N [, pan]]
 				int		n		= MML->GetInt_With_Chk_Range(_T("F4A sample number"), 0, 255);
@@ -73,7 +106,11 @@ F4Ainfo::F4Ainfo(MMLfile* MML, const _CHAR _strName[]):
 					MML->Back();
 				}
 
+				if(smp[n].used){
+					MML->Err(_T("F4A: the sample number is already defined."));
+				}
 				smp[n].used	 = true;
+				smp[n].raw	 = false;
 				smp[n].entry = entry;
 				smp[n].delta = delta;
 				smp[n].pan	 = pan;
@@ -114,17 +151,24 @@ F4Ainfo::F4Ainfo(MMLfile* MML, const _CHAR _strName[]):
 		if(!smp[i].used){
 			continue;
 		}
-		if((unsigned)smp[i].entry >= count){
-			MML->Err(_T("F4A: the PVI entry number is out of range."));
-			f_error = true;
-			continue;
-		}
-		const unsigned char*	t	= &pvi[0x10 + 4 * smp[i].entry];
 		unsigned				d	= (smp[i].delta != 0) ? (unsigned)smp[i].delta : def_delta;
-		code[i*8 + 0] = t[0];
-		code[i*8 + 1] = t[1];
-		code[i*8 + 2] = t[2];
-		code[i*8 + 3] = t[3];
+		if(smp[i].raw){
+			code[i*8 + 0] = (char)(smp[i].start & 0xFF);
+			code[i*8 + 1] = (char)(smp[i].start >> 8);
+			code[i*8 + 2] = (char)(smp[i].end & 0xFF);
+			code[i*8 + 3] = (char)(smp[i].end >> 8);
+		} else {
+			if((unsigned)smp[i].entry >= count){
+				MML->Err(_T("F4A: the PVI entry number is out of range."));
+				f_error = true;
+				continue;
+			}
+			const unsigned char*	t	= &pvi[0x10 + 4 * smp[i].entry];
+			code[i*8 + 0] = t[0];
+			code[i*8 + 1] = t[1];
+			code[i*8 + 2] = t[2];
+			code[i*8 + 3] = t[3];
+		}
 		code[i*8 + 4] = (char)(d & 0xFF);
 		code[i*8 + 5] = (char)(d >> 8);
 		code[i*8 + 6] = 0;

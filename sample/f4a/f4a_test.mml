@@ -16,10 +16,13 @@ F4A{
 	0, 0
 	1, 1
 	2, 2, 0, 1		; pan 1 = left
+	; FMP v4 style, numbers given directly (samples @3, @4 in the order of the lines):
+	; A  start-lo,start-hi, stop-lo,stop-hi, Delta-N-lo,Delta-N-hi
+	; E  start-hi,start-lo, stop-hi,stop-lo, Delta-N-hi,Delta-N-lo
 }
 
 BGM(0){
 	; o5 = the original speed of the sample, @n = sample number, v0..15 = level,
 	; q = gate time (the sample is stopped when the gate ends; without q it plays to its end)
-	TR6	t120 l4 o5 v15 @0 c r @1 c r @2 q4 c r1
+	TR6	t120 l4 o5 v15 @0 c r @1 c r Pan 2 @2 q4 c r1
 }
