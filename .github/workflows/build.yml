@@ -1,0 +1,88 @@
+name: build
+on:
+  push:
+    branches: [develop]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cc65
+      - name: Build drivers
+        run: ./build_linux.sh nsd nsd_all2 nsd_f4a nsd_vrc6_f4a nsd_all2_f4a
+      - name: Build nsc
+        run: make -C src/nsc
+      - name: Package
+        run: |
+          d=nsdlib-linux-x86_64
+          mkdir -p $d/bin
+          cp src/nsc/nsc $d/bin/
+          cp bin/*.bin $d/bin/
+          cp -a include $d/
+          cp README.md LICENSE.md $d/
+          tar czf $d.tar.gz $d
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nsdlib-linux-x86_64
+          path: nsdlib-linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drivers
+          path: bin/*.bin
+
+  windows:
+    needs: linux
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: drivers
+          path: drivers
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            make
+            zip
+            mingw-w64-x86_64-gcc
+      - name: Build nsc
+        run: make -C src/nsc
+      - name: Package
+        run: |
+          d=nsdlib-windows-x64
+          mkdir -p $d/bin
+          cp src/nsc/nsc.exe $d/bin/
+          cp drivers/*.bin $d/bin/
+          for f in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll libgomp-1.dll; do cp /mingw64/bin/$f $d/bin/; done
+          cp -a include $d/
+          cp README.md LICENSE.md $d/
+          zip -r $d.zip $d
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nsdlib-windows-x64
+          path: nsdlib-windows-x64.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nsdlib-*
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            nsdlib-linux-x86_64.tar.gz
+            nsdlib-windows-x64.zip
