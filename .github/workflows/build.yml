@@ -56,7 +56,7 @@ jobs:
       - name: Build nsc
         run: |
           make -C src/nsc > build.log 2>&1 || {
-            grep -E -i "error|undefined|No rule|not found|\*\*\*" build.log | head -15 | while read -r l; do echo "::error::$l"; done
+            grep -E "error:|\*\*\*|undefined reference|fatal|No rule" build.log | head -15 | while read -r l; do echo "::error::$l"; done
             exit 1
           }
       - name: Package
@@ -65,7 +65,12 @@ jobs:
           mkdir -p $d/bin
           cp src/nsc/nsc.exe $d/bin/
           cp drivers/*.bin $d/bin/
-          for f in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll libgomp-1.dll; do cp /mingw64/bin/$f $d/bin/; done
+          for exe in $d/bin/nsc.exe; do
+            for dll in $(objdump -p $exe | awk '/DLL Name/{print $3}'); do
+              [ -f /mingw64/bin/$dll ] && cp -n /mingw64/bin/$dll $d/bin/
+            done
+          done
+          echo "bundled DLLs:"; ls $d/bin/*.dll
           cp -a include $d/
           cp README.md LICENSE.md $d/
           zip -r $d.zip $d
