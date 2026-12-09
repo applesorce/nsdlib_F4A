@@ -83,14 +83,16 @@ $(PROGRAM):		$(OBJS)
 #;	Linux (case-sensitive file system) support: sources include "StdAfx.h", the file is stdafx.h
 ########################################
 StdAfx.h:		stdafx.h
-				cp stdafx.h StdAfx.h
+				[ "$<" -ef "$@" ] || cp "$<" "$@"
 
 StdAfx.cpp:		stdafx.cpp StdAfx.h
-				cp stdafx.cpp StdAfx.cpp
+				[ "$<" -ef "$@" ] || cp "$<" "$@"
 
 $(OBJS):		StdAfx.h
 
-clean:;			rm -f *.o *~ $(PROGRAM) StdAfx.h StdAfx.cpp
+clean:;			rm -f *.o *~ $(PROGRAM)
+				[ StdAfx.h -ef stdafx.h ] || rm -f StdAfx.h
+				[ StdAfx.cpp -ef stdafx.cpp ] || rm -f StdAfx.cpp
 
 install:		$(PROGRAM)
 				install -s $(PROGRAM) $(DEST)
