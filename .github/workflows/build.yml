@@ -67,10 +67,10 @@ jobs:
           cp drivers/*.bin $d/bin/
           for exe in $d/bin/nsc.exe; do
             for dll in $(objdump -p $exe | awk '/DLL Name/{print $3}'); do
-              [ -f /mingw64/bin/$dll ] && cp -n /mingw64/bin/$dll $d/bin/
+              if [ -f /mingw64/bin/$dll ]; then cp -n /mingw64/bin/$dll $d/bin/; fi
             done
           done
-          echo "bundled DLLs:"; ls $d/bin/*.dll
+          echo "bundled:"; ls $d/bin
           cp -a include $d/
           cp README.md LICENSE.md $d/
           zip -r $d.zip $d
