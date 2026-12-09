@@ -56,7 +56,8 @@ jobs:
       - name: Build nsc
         run: |
           make -C src/nsc > build.log 2>&1 || {
-            grep -E "error:|\*\*\*|undefined reference|fatal|No rule" build.log | head -15 | while read -r l; do echo "::error::$l"; done
+            grep -E "error:|\*\*\*|undefined reference|fatal|No rule" build.log | head -15 | while read -r l; do echo "::error::$l"; done || true
+            echo "::error::build log tail: $(tail -5 build.log | tr '\n' ' ')"
             exit 1
           }
       - name: Package
@@ -65,9 +66,12 @@ jobs:
           mkdir -p $d/bin
           cp src/nsc/nsc.exe $d/bin/
           cp drivers/*.bin $d/bin/
-          for exe in $d/bin/nsc.exe; do
-            for dll in $(objdump -p $exe | awk '/DLL Name/{print $3}'); do
-              if [ -f /mingw64/bin/$dll ]; then cp -n /mingw64/bin/$dll $d/bin/; fi
+          for pass in 1 2 3; do
+            for f in $d/bin/*.exe $d/bin/*.dll; do
+              [ -f "$f" ] || continue
+              for dll in $(objdump -p "$f" | awk '/DLL Name/{print $3}'); do
+                if [ -f "/mingw64/bin/$dll" ]; then cp -n "/mingw64/bin/$dll" $d/bin/; fi
+              done
             done
           done
           echo "bundled:"; ls $d/bin
