@@ -54,7 +54,11 @@ jobs:
             zip
             mingw-w64-x86_64-gcc
       - name: Build nsc
-        run: make -C src/nsc
+        run: |
+          make -C src/nsc > build.log 2>&1 || {
+            grep -E -i "error|undefined|No rule|not found|\*\*\*" build.log | head -15 | while read -r l; do echo "::error::$l"; done
+            exit 1
+          }
       - name: Package
         run: |
           d=nsdlib-windows-x64
