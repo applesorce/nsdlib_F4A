@@ -82,7 +82,6 @@ $(PROGRAM):		$(OBJS)
 ########################################
 #;	Linux (case-sensitive file system) support: sources include "StdAfx.h", the file is stdafx.h
 ########################################
-ifneq ($(OS),Windows_NT)
 StdAfx.h:		stdafx.h
 				cp stdafx.h StdAfx.h
 
@@ -90,7 +89,6 @@ StdAfx.cpp:		stdafx.cpp StdAfx.h
 				cp stdafx.cpp StdAfx.cpp
 
 $(OBJS):		StdAfx.h
-endif
 
 clean:;			rm -f *.o *~ $(PROGRAM) StdAfx.h StdAfx.cpp
 
