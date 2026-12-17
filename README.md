@@ -21,6 +21,7 @@ This is a fork of [Shaw02/nsdlib](https://github.com/Shaw02/nsdlib) (branch `dev
 - **Drivers**: `nsd_f4a` (F4A only), `nsd_vrc6_f4a` (with VRC6), `nsd_all2_f4a` (all chips, with bank switching). Select one with `#Code "nsd_f4a.bin"`.
 - **NSFP output**: `nsc -N -FPout.nsfp song.mml` writes an NSFP (NSF + PVI in one file). Without `-FP` you get an NSF, and the PVI must sit next to it with the same name.
 - **Build (Linux)**: `./build_linux.sh nsd_f4a` builds the driver, `make -C src/nsc` builds `nsc`. CI builds both for Linux and Windows.
+- **PVI size**: the compiler does not check the size of the PVI. The emulator (nsfplay) accepts a data part up to 2 MB, but the real hardware loads up to **0x1FFF00 bytes** (65,528 units, last end address 0xFFF7) and refuses a larger PVI (`F4A data too big`). Keep the PVI at that size or less for the real hardware.
 - **Not supported on the F4A track**: loops of a sample, release, LFO, pitch bend, software envelope. Assembly output (`-A`) is not supported for F4A.
 - **Documents** (MML syntax and behaviour, chip spec, sample tool) are in the parent repository:
   [applesorce/nsfplay_F4A](https://github.com/applesorce/nsfplay_F4A) (`doc/F4A_MML_MANUAL.md`, `doc/F4A_CHIP_SPEC.md`, F4A Studio).
@@ -130,6 +131,7 @@ NES sound driver & MML compiler / homebrew & chiptune development
 - **ドライバ**: `nsd_f4a`(F4A だけ)、`nsd_vrc6_f4a`(VRC6 と一緒)、`nsd_all2_f4a`(全部入り、バンク切り替えあり)。`#Code "nsd_f4a.bin"` で選びます。
 - **NSFP の出力**: `nsc -N -FPout.nsfp song.mml` で、NSFP(NSF と PVI を 1 つにしたファイル)を書き出します。`-FP` を付けなければ NSF だけができます。そのときは、同じ名前の PVI を、NSF の隣に置きます。
 - **ビルド(Linux)**: `./build_linux.sh nsd_f4a` でドライバ、`make -C src/nsc` で `nsc` を作ります。CI は、Linux 用と Windows 用の両方を作ります。
+- **PVI の大きさ**: コンパイラは、PVI の大きさを検査しません。エミュレータ(nsfplay)は、データ部が 2 MB まで受け付けますが、実機が読み込めるのは **0x1FFF00 バイト**(65,528 ユニット、最後の終了アドレスは 0xFFF7)までで、超える PVI は断られます(`F4A data too big`)。実機で鳴らすなら、この大きさ以下にしてください。
 - **F4A トラックで使えないもの**: サンプルのループ、リリース、LFO、ピッチベンド、ソフトウェアエンベロープ。アセンブラ出力(`-A`)は、F4A に対応していません。
 - **ドキュメント**(MML の書き方と動作、チップ仕様、サンプル作成ツール)は、親のリポジトリにあります:
   [applesorce/nsfplay_F4A](https://github.com/applesorce/nsfplay_F4A)(`doc/F4A_MML_MANUAL.md`、`doc/F4A_CHIP_SPEC.md`、F4A Studio)。
